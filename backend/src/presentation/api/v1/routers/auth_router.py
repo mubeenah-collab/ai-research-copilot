@@ -12,7 +12,7 @@ No business logic inside routes.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.application.dtos.auth_dtos import (
@@ -150,6 +150,7 @@ async def refresh(
 @router.post(
     "/logout",
     status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
     summary="Logout user and revoke refresh session",
 )
 async def logout(

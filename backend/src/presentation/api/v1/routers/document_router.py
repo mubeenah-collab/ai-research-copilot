@@ -20,6 +20,7 @@ from fastapi import (
     File,
     HTTPException,
     Query,
+    Response,
     UploadFile,
     status,
 )
@@ -158,6 +159,7 @@ async def list_documents(
 @router.delete(
     "/{document_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
     summary="Delete a document, file, chunks, and vector embeddings",
 )
 async def delete_document(
