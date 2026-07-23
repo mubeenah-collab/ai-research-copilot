@@ -79,13 +79,14 @@ class GeminiEmbeddingService(IEmbeddingService):
         return _generate_mock_embedding(text)
 
 
+    def get_embedding_dimension(self) -> int:
+        """Return the vector dimensionality (768 for text-embedding-004)."""
+        return _EMBEDDING_DIMENSION
+
+
 def _generate_mock_embedding(text: str) -> list[float]:
     import hashlib
     seed = hashlib.sha256(text.encode("utf-8")).digest()
     raw = [((seed[i % len(seed)] + i * 17) % 256) / 255.0 - 0.5 for i in range(_EMBEDDING_DIMENSION)]
     norm = (sum(x * x for x in raw) ** 0.5) or 1.0
     return [x / norm for x in raw]
-
-    def get_embedding_dimension(self) -> int:
-        """Return the vector dimensionality (768 for text-embedding-004)."""
-        return _EMBEDDING_DIMENSION
