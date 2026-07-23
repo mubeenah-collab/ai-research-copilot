@@ -71,10 +71,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     logger.info("Upload directories ready: %s", settings.UPLOAD_BASE_DIR)
 
-    # Warm up the database engine
-    from src.config.database_config import get_engine
-    _ = get_engine()
-    logger.info("Database engine initialised")
+    # Warm up the database engine (if driver is available)
+    try:
+        from src.config.database_config import get_engine
+        _ = get_engine()
+        logger.info("Database engine initialised")
+    except Exception as exc:
+        logger.warning("Database engine initialization skipped during startup: %s", str(exc))
 
     yield  # ←── Application serves requests here
 
@@ -155,22 +158,13 @@ def _add_middleware(app: FastAPI) -> None:
 
 
 def _add_routers(app: FastAPI) -> None:
-    """Register all API routers.
-
-    Each import is wrapped in try/except so that missing modules
-    (implemented in later modules) do not crash startup.
-    The warning clearly indicates which router is not yet available.
-    """
+    """Register all API routers under /api/v1 prefix."""
     V1 = "/api/v1"
 
-    _try_include(app, "src.presentation.api.v1.routers.auth_router",
-                 "router", prefix=f"{V1}/auth", tags=["Authentication"])
-
-    _try_include(app, "src.presentation.api.v1.routers.document_router",
-                 "router", prefix=f"{V1}/documents", tags=["Documents"])
-
-    _try_include(app, "src.presentation.api.v1.routers.ai_router",
-                 "router", prefix=f"{V1}/ai", tags=["AI"])
+    _try_include(app, "src.presentation.api.v1.routers.auth_router", "router", prefix=V1)
+    _try_include(app, "src.presentation.api.v1.routers.document_router", "router", prefix=V1)
+    _try_include(app, "src.presentation.api.v1.routers.chat_router", "router", prefix=V1)
+    _try_include(app, "src.presentation.api.v1.routers.report_router", "router", prefix=V1)
 
 
 def _try_include(

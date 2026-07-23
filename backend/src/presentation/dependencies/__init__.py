@@ -1,1 +1,42 @@
-﻿
+"""Presentation Dependencies — public API."""
+from src.presentation.dependencies.container import (
+    get_chunk_repository,
+    get_conversation_repository,
+    get_crew_orchestrator,
+    get_current_user,
+    get_db,
+    get_document_repository,
+    get_embedding_service,
+    get_llm_service,
+    get_message_repository,
+    get_multimodal_orchestrator,
+    get_password_service,
+    get_rag_chain,
+    get_report_repository,
+    get_session_repository,
+    get_token_service,
+    get_user_repository,
+    get_vector_repository,
+    get_vision_service,
+)
+
+__all__ = [
+    "get_db",
+    "get_current_user",
+    "get_password_service",
+    "get_token_service",
+    "get_user_repository",
+    "get_document_repository",
+    "get_chunk_repository",
+    "get_conversation_repository",
+    "get_message_repository",
+    "get_report_repository",
+    "get_session_repository",
+    "get_vector_repository",
+    "get_llm_service",
+    "get_vision_service",
+    "get_embedding_service",
+    "get_rag_chain",
+    "get_multimodal_orchestrator",
+    "get_crew_orchestrator",
+]
