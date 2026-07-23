@@ -8,22 +8,30 @@ FastAPI APIRouter for Conversational Multimodal AI:
 from __future__ import annotations
 
 import json
+import os
 from typing import AsyncGenerator
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.application.dtos.ai_dtos import ChatRequestDTO
 from src.application.use_cases.ai.chat_use_case import ChatUseCase
+from src.config.settings import get_settings
 from src.domain.entities.user import User
 from src.domain.errors.domain_error import DomainError
 from src.domain.errors.not_found_error import NotFoundError
+from src.infrastructure.ai.orchestration.multimodal_orchestrator import (
+    MultimodalOrchestrator,
+)
+from src.infrastructure.logging.logger import get_logger
 from src.presentation.api.v1.schemas.chat_schemas import (
     ChatMessageSchema,
     ChatRequest,
     ChatResponse,
     SourceSchema,
+    UploadChatImageResponse,
 )
 from src.presentation.dependencies.container import (
     get_conversation_repository,
@@ -34,7 +42,55 @@ from src.presentation.dependencies.container import (
     get_multimodal_orchestrator,
 )
 
+logger = get_logger(__name__)
+
 router = APIRouter(prefix="/chat", tags=["Chat"])
+
+
+@router.post(
+    "/upload-image",
+    response_model=UploadChatImageResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Upload an image file for multimodal vision chat",
+)
+async def upload_chat_image(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+) -> UploadChatImageResponse:
+    """Upload an image file, save to server uploads folder, and return saved path."""
+    settings = get_settings()
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    if ext not in [".png", ".jpg", ".jpeg", ".webp"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported image file format '{ext}'. Supported formats: .png, .jpg, .jpeg, .webp",
+        )
+
+    file_bytes = await file.read()
+    file_size = len(file_bytes)
+
+    stored_filename = f"chat_{uuid4().hex}{ext}"
+    upload_dir = str(settings.upload_raw_dir)
+    os.makedirs(upload_dir, exist_ok=True)
+    saved_path = os.path.join(upload_dir, stored_filename)
+
+    with open(saved_path, "wb") as f:
+        f.write(file_bytes)
+
+    exists_check = os.path.exists(saved_path)
+
+    logger.info(
+        "Chat image uploaded successfully | original_filename='%s' | saved_path='%s' | file_size_bytes=%d | exists_check=%s",
+        file.filename,
+        saved_path,
+        file_size,
+        exists_check,
+    )
+
+    return UploadChatImageResponse(
+        image_path=saved_path,
+        filename=file.filename or stored_filename,
+    )
 
 
 @router.post(

@@ -53,12 +53,33 @@ class GeminiVisionService(IVisionService):
         image_path: str,
         prompt: str,
     ) -> str:
-        """Analyse an image file from path."""
-        if not os.path.exists(image_path):
+        resolved_path = image_path
+        if not os.path.exists(resolved_path):
+            from src.config.settings import get_settings
+            settings = get_settings()
+            candidate = os.path.join(str(settings.upload_raw_dir), os.path.basename(image_path))
+            if os.path.exists(candidate):
+                resolved_path = candidate
+
+        exists_check = os.path.exists(resolved_path)
+        try:
+            file_size = os.path.getsize(resolved_path) if exists_check else 0
+        except Exception:
+            file_size = 0
+
+        logger.info(
+            "GeminiVisionService analyze_image | received_path='%s' | resolved_path='%s' | exists=%s | file_size_bytes=%d",
+            image_path,
+            resolved_path,
+            exists_check,
+            file_size,
+        )
+
+        if not exists_check:
             raise DomainValidationError(f"Image file not found at path: {image_path}")
 
         try:
-            image = Image.open(image_path)
+            image = Image.open(resolved_path)
             response = await self._genai_model.generate_content_async(
                 [prompt, image],
                 generation_config=self._get_generation_config(),

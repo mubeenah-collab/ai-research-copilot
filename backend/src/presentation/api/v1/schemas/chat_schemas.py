@@ -18,6 +18,12 @@ class ChatRequest(BaseModel):
     image_path: str | None = Field(default=None, json_schema_extra={"example": "/uploads/raw/image.png"})
 
 
+class UploadChatImageResponse(BaseModel):
+    """Chat image upload response schema."""
+    image_path: str
+    filename: str
+
+
 class SourceSchema(BaseModel):
     """Citation source schema."""
     document_id: str

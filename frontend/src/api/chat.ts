@@ -24,7 +24,23 @@ export interface ChatResponse {
   assistant_message: ChatMessage;
 }
 
+export interface UploadImageResponse {
+  image_path: string;
+  filename: string;
+}
+
 export const chatApi = {
+  async uploadImage(file: File): Promise<UploadImageResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await apiClient.post<UploadImageResponse>('/chat/upload-image', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return res.data;
+  },
+
   async sendMessage(
     question: string,
     conversationId?: string,

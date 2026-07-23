@@ -3,7 +3,7 @@ import { Send, Image as ImageIcon, FileText, X } from 'lucide-react';
 import type { DocumentItem } from '../../api/documents';
 
 interface ChatInputProps {
-  onSendMessage: (question: string, documentId?: string, imagePath?: string) => void;
+  onSendMessage: (question: string, documentId?: string, imageFile?: File | null) => void;
   documents: DocumentItem[];
   disabled?: boolean;
 }
@@ -11,8 +11,7 @@ interface ChatInputProps {
 export const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, documents, disabled }) => {
   const [question, setQuestion] = useState<string>('');
   const [selectedDocId, setSelectedDocId] = useState<string>('');
-  const [imagePath, setImagePath] = useState<string>('');
-  const [imageName, setImageName] = useState<string>('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -20,10 +19,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, documents, 
     e.preventDefault();
     if (!question.trim() || disabled) return;
 
-    onSendMessage(question, selectedDocId || undefined, imagePath || undefined);
+    onSendMessage(question, selectedDocId || undefined, imageFile);
     setQuestion('');
-    setImagePath('');
-    setImageName('');
+    setImageFile(null);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -36,9 +34,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, documents, 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      setImageName(file.name);
-      // For local demo/testing, pass filename as image_path
-      setImagePath(file.name);
+      setImageFile(file);
     }
   };
 
@@ -67,13 +63,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({ onSendMessage, documents, 
         </div>
 
         {/* Vision Image Attachment Badge */}
-        {imageName ? (
+        {imageFile ? (
           <div className="flex items-center space-x-1.5 bg-indigo-500/20 text-indigo-300 px-3 py-1 rounded-xl border border-indigo-500/30 text-xs">
             <ImageIcon className="w-3.5 h-3.5" />
-            <span className="truncate max-w-[150px]">{imageName}</span>
+            <span className="truncate max-w-[150px]">{imageFile.name}</span>
             <button
               type="button"
-              onClick={() => { setImageName(''); setImagePath(''); }}
+              onClick={() => setImageFile(null)}
               className="hover:text-white ml-1"
             >
               <X className="w-3 h-3" />

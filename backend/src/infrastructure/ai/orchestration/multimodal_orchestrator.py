@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from typing import Optional
 from uuid import UUID
 
+import os
+from src.config.settings import get_settings
 from src.domain.entities.message import Source
 from src.domain.services.i_llm_service import ILLMService
 from src.domain.services.i_vision_service import IVisionService
@@ -27,6 +29,18 @@ from src.infrastructure.ai.rag.rag_chain import RAGChain
 from src.infrastructure.logging.logger import get_logger
 
 logger = get_logger(__name__)
+
+
+def _resolve_image_path(image_path: str | None) -> str | None:
+    if not image_path:
+        return None
+    if os.path.exists(image_path):
+        return image_path
+    settings = get_settings()
+    candidate = os.path.join(str(settings.upload_raw_dir), os.path.basename(image_path))
+    if os.path.exists(candidate):
+        return candidate
+    return image_path
 
 
 @dataclass(frozen=True)
@@ -68,11 +82,26 @@ class MultimodalOrchestrator:
             MultimodalResponse with answer, citations, and image analysis notes.
         """
         has_image = bool(image_path)
+        resolved_image_path = _resolve_image_path(image_path) if has_image else None
+        exists_check = os.path.exists(resolved_image_path) if resolved_image_path else False
+        try:
+            file_size = os.path.getsize(resolved_image_path) if (exists_check and resolved_image_path) else 0
+        except Exception:
+            file_size = 0
+
+        if has_image:
+            logger.info(
+                "MultimodalOrchestrator path resolution | received_path='%s' | resolved_path='%s' | exists=%s | file_size_bytes=%d",
+                image_path,
+                resolved_image_path,
+                exists_check,
+                file_size,
+            )
 
         # ── Mode 1: Pure Image Query (no document_id specified and image provided) ──
         if has_image and not document_id:
-            logger.info("Executing Pure Image VLM analysis mode")
-            image_text = await self._vision.analyze_image(image_path, question)
+            logger.info("Executing Pure Image VLM analysis mode | image_path='%s'", resolved_image_path)
+            image_text = await self._vision.analyze_image(resolved_image_path or image_path, question)
             return MultimodalResponse(
                 answer=image_text,
                 sources=[],
@@ -92,10 +121,10 @@ class MultimodalOrchestrator:
             )
 
         # ── Mode 3: Hybrid Fusion (Text RAG + Image VLM) ──────────────────────────
-        logger.info("Executing Hybrid Fusion mode (Text RAG + Image VLM)")
+        logger.info("Executing Hybrid Fusion mode (Text RAG + Image VLM) | image_path='%s'", resolved_image_path)
 
         image_analysis = await self._vision.analyze_image(
-            image_path,
+            resolved_image_path or image_path,
             f"Analyze this image in the context of the user question: {question}",
         )
 

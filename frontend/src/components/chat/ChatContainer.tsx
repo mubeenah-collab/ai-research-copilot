@@ -25,23 +25,30 @@ export const ChatContainer: React.FC = () => {
     scrollToBottom();
   }, [messages, isSending]);
 
-  const handleSendMessage = async (question: string, documentId?: string, imagePath?: string) => {
+  const handleSendMessage = async (question: string, documentId?: string, imageFile?: File | null) => {
     setIsSending(true);
 
-    // Optimistic User Message
-    const tempUserMsg: ChatMessageType = {
-      id: `temp-${Date.now()}`,
-      role: 'user',
-      content: question,
-      image_path: imagePath,
-      sources: [],
-      created_at: new Date().toISOString(),
-    };
-
-    setMessages((prev) => [...prev, tempUserMsg]);
+    let uploadedImagePath: string | undefined = undefined;
 
     try {
-      const res = await chatApi.sendMessage(question, conversationId, documentId, imagePath);
+      if (imageFile) {
+        const uploadRes = await chatApi.uploadImage(imageFile);
+        uploadedImagePath = uploadRes.image_path;
+      }
+
+      // Optimistic User Message
+      const tempUserMsg: ChatMessageType = {
+        id: `temp-${Date.now()}`,
+        role: 'user',
+        content: question,
+        image_path: imageFile ? imageFile.name : undefined,
+        sources: [],
+        created_at: new Date().toISOString(),
+      };
+
+      setMessages((prev) => [...prev, tempUserMsg]);
+
+      const res = await chatApi.sendMessage(question, conversationId, documentId, uploadedImagePath);
 
       if (!conversationId) {
         setConversationId(res.conversation_id);
