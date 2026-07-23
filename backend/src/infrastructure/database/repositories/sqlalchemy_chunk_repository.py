@@ -53,7 +53,7 @@ class SQLAlchemyChunkRepository(IChunkRepository):
     async def create_many(self, chunks: list[Chunk]) -> list[Chunk]:
         models = [self._to_model(c) for c in chunks]
         self._session.add_all(models)
-        await self._session.flush()
+        await self._session.commit()
         return [self._to_entity(m) for m in models]
 
     async def get_by_document_id(self, document_id: UUID) -> list[Chunk]:
@@ -75,7 +75,7 @@ class SQLAlchemyChunkRepository(IChunkRepository):
     async def delete_by_document_id(self, document_id: UUID) -> int:
         stmt = delete(ChunkModel).where(ChunkModel.document_id == document_id)
         result = await self._session.execute(stmt)
-        await self._session.flush()
+        await self._session.commit()
         return result.rowcount
 
     async def count_by_document_id(self, document_id: UUID) -> int:

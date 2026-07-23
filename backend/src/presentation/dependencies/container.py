@@ -148,6 +148,23 @@ def get_rag_chain(
     )
 
 
+def create_rag_chain(
+    db: AsyncSession | None = None,
+) -> RAGChain:
+    """Create a RAGChain instance programmatically for background workers."""
+    from src.infrastructure.database.repositories.sqlalchemy_chunk_repository import (
+        SQLAlchemyChunkRepository,
+    )
+    chunk_repo = SQLAlchemyChunkRepository(db) if db is not None else get_chunk_repository()
+    return RAGChain(
+        llm_service=get_llm_service(),
+        embedding_service=get_embedding_service(),
+        vector_repository=get_vector_repository(),
+        chunk_repository=chunk_repo,
+        vision_service=get_vision_service(),
+    )
+
+
 def get_multimodal_orchestrator(
     rag_chain: RAGChain = Depends(get_rag_chain),
     vision: IVisionService = Depends(get_vision_service),

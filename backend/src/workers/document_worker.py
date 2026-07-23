@@ -38,13 +38,13 @@ async def process_document_background(
     from src.infrastructure.database.repositories.sqlalchemy_document_repository import (
         SQLAlchemyDocumentRepository,
     )
-    from src.presentation.dependencies.container import get_rag_chain
+    from src.presentation.dependencies.container import create_rag_chain
 
     session_factory = get_session_factory()
     async with session_factory() as session:
         doc_repo = SQLAlchemyDocumentRepository(session)
         if rag_chain is None:
-            rag_chain = get_rag_chain()
+            rag_chain = create_rag_chain(db=session)
 
         document = await doc_repo.get_by_id(document_id)
         if not document:
