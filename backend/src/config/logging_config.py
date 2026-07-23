@@ -58,10 +58,15 @@ def configure_logging(settings: "Settings") -> None:
         }
     }
 
-    if settings.LOG_FILE:
+    log_file = (settings.LOG_FILE or "").strip()
+    if log_file and not log_file.startswith("#"):
+        import os
+        log_dir = os.path.dirname(log_file)
+        if log_dir:
+            os.makedirs(log_dir, exist_ok=True)
         handlers["file"] = {
             "class": "logging.handlers.RotatingFileHandler",
-            "filename": settings.LOG_FILE,
+            "filename": log_file,
             "maxBytes": 10 * 1024 * 1024,  # 10 MB per file
             "backupCount": 5,              # Keep 5 rotated files
             "formatter": "default",
