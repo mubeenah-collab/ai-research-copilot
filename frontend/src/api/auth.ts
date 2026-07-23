@@ -15,12 +15,12 @@ export interface TokenResponse {
 }
 
 export const authApi = {
-  async register(email: string, password: str, full_name: string): Promise<User> {
+  async register(email: string, password: string, full_name: string): Promise<User> {
     const res = await apiClient.post<User>('/auth/register', { email, password, full_name });
     return res.data;
   },
 
-  async login(email: string, password: str): Promise<TokenResponse> {
+  async login(email: string, password: string): Promise<TokenResponse> {
     const res = await apiClient.post<TokenResponse>('/auth/login', { email, password });
     return res.data;
   },
