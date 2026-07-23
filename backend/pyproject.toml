@@ -1,0 +1,123 @@
+[project]
+name = "ai-copilot-backend"
+version = "1.0.0"
+description = "AI Copilot — Multimodal RAG assistant powered by Gemini, LangChain, ChromaDB, and CrewAI"
+requires-python = ">=3.12"
+readme = "README.md"
+license = { text = "MIT" }
+
+authors = [
+  { name = "AI Copilot Team" }
+]
+
+keywords = [
+  "fastapi", "langchain", "gemini", "rag", "chromadb", "crewai",
+  "ai", "llm", "vlm", "multimodal"
+]
+
+# ── Pytest Configuration ────────────────────────────────────────────────────
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = [
+  "--strict-markers",
+  "-v",
+  "--tb=short",
+]
+markers = [
+  "unit: Unit tests — no external dependencies, all mocked",
+  "integration: Integration tests — require running PostgreSQL and ChromaDB",
+  "slow: Tests that take >5 seconds",
+  "ai: Tests that call real AI APIs (require GOOGLE_API_KEY)",
+]
+
+# ── Black Formatter ─────────────────────────────────────────────────────────
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+include = '\.pyi?$'
+exclude = '''
+/(
+    \.git
+  | \.venv
+  | venv
+  | alembic\/versions
+)/
+'''
+
+# ── isort ───────────────────────────────────────────────────────────────────
+[tool.isort]
+profile = "black"
+line_length = 100
+known_first_party = ["src"]
+known_third_party = [
+  "fastapi", "sqlalchemy", "alembic", "pydantic", "langchain",
+  "chromadb", "crewai", "google", "jose", "passlib"
+]
+sections = ["FUTURE", "STDLIB", "THIRDPARTY", "FIRSTPARTY", "LOCALFOLDER"]
+force_sort_within_sections = true
+
+# ── MyPy ────────────────────────────────────────────────────────────────────
+[tool.mypy]
+python_version = "3.12"
+strict = true
+ignore_missing_imports = true
+exclude = ["alembic/", "tests/"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = [
+  "langchain.*",
+  "chromadb.*",
+  "crewai.*",
+  "google.generativeai.*",
+  "pypdf.*",
+  "docx.*",
+  "pptx.*",
+  "pytesseract.*",
+  "passlib.*",
+  "jose.*",
+]
+ignore_missing_imports = true
+
+# ── Ruff Linter ─────────────────────────────────────────────────────────────
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+exclude = ["alembic/versions", ".venv", "venv"]
+
+[tool.ruff.lint]
+select = [
+  "E",   # pycodestyle errors
+  "W",   # pycodestyle warnings
+  "F",   # pyflakes
+  "I",   # isort
+  "UP",  # pyupgrade
+  "B",   # flake8-bugbear
+  "SIM", # flake8-simplify
+  "C4",  # flake8-comprehensions
+  "PT",  # flake8-pytest-style
+]
+ignore = [
+  "B008",  # do not perform function calls in default arguments (FastAPI uses Depends)
+  "E501",  # line too long — handled by black
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]  # allow assert in tests
+
+# ── Coverage ─────────────────────────────────────────────────────────────────
+[tool.coverage.run]
+source = ["src"]
+omit = ["tests/*", "alembic/*"]
+
+[tool.coverage.report]
+exclude_lines = [
+  "pragma: no cover",
+  "def __repr__",
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+]

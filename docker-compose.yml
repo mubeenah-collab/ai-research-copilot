@@ -1,0 +1,129 @@
+name: ai-copilot
+
+# ══════════════════════════════════════════════════════════════════
+# Docker Compose — AI Copilot
+# Services: PostgreSQL · ChromaDB · FastAPI Backend
+# ══════════════════════════════════════════════════════════════════
+#
+# Usage:
+#   Start all services:    docker compose up -d
+#   View logs:             docker compose logs -f backend
+#   Run migrations:        docker compose exec backend alembic upgrade head
+#   Stop all:              docker compose down
+#   Destroy volumes:       docker compose down -v
+# ══════════════════════════════════════════════════════════════════
+
+services:
+
+  # ── PostgreSQL 16 ───────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: ai_copilot_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-aiuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aipassword}
+      POSTGRES_DB: ${POSTGRES_DB:-ai_copilot}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-aiuser} -d ${POSTGRES_DB:-ai_copilot}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - ai_copilot_net
+
+  # ── ChromaDB Vector Store ────────────────────────────────────────
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: ai_copilot_chroma
+    restart: unless-stopped
+    ports:
+      - "${CHROMA_PORT:-8001}:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    environment:
+      IS_PERSISTENT: "TRUE"
+      ANONYMIZED_TELEMETRY: "FALSE"
+      CHROMA_SERVER_AUTHN_CREDENTIALS: ""
+      CHROMA_SERVER_AUTHN_PROVIDER: ""
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/api/v1/heartbeat || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - ai_copilot_net
+
+  # ── FastAPI Backend ──────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    container_name: ai_copilot_backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Override host-based URLs with Docker service names
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-aiuser}:${POSTGRES_PASSWORD:-aipassword}@postgres:5432/${POSTGRES_DB:-ai_copilot}
+      CHROMA_HOST: chromadb
+      CHROMA_PORT: "8000"
+      CHROMA_USE_HTTP_CLIENT: "true"
+      APP_ENV: ${APP_ENV:-production}
+      DEBUG: "false"
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - ./backend/uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      chromadb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - ai_copilot_net
+
+  # ── React Frontend ───────────────────────────────────────────────
+  # Uncomment after Module 16 (Frontend) is implemented
+  # frontend:
+  #   build:
+  #     context: ./frontend
+  #     dockerfile: Dockerfile
+  #   container_name: ai_copilot_frontend
+  #   restart: unless-stopped
+  #   ports:
+  #     - "3000:80"
+  #   environment:
+  #     VITE_API_BASE_URL: http://localhost:${BACKEND_PORT:-8000}/api/v1
+  #   depends_on:
+  #     backend:
+  #       condition: service_healthy
+  #   networks:
+  #     - ai_copilot_net
+
+# ── Volumes ─────────────────────────────────────────────────────────
+volumes:
+  postgres_data:
+    driver: local
+  chroma_data:
+    driver: local
+
+# ── Networks ────────────────────────────────────────────────────────
+networks:
+  ai_copilot_net:
+    driver: bridge
+    name: ai_copilot_net
