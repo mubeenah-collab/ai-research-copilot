@@ -1,0 +1,96 @@
+"""
+GeminiVisionService — Infrastructure Layer.
+
+Concrete implementation of IVisionService using Gemini Vision Language Model (gemini-1.5-pro).
+Provides image analysis, memory bytes analysis, OCR text extraction, and rich RAG description generation.
+"""
+from __future__ import annotations
+
+import os
+
+import google.generativeai as genai
+from google.generativeai.types import GenerationConfig
+from PIL import Image
+
+from src.config.ai_config import AIConfig, GeminiVisionConfig, get_ai_config
+from src.domain.errors.validation_error import DomainValidationError
+from src.domain.services.i_vision_service import IVisionService
+from src.infrastructure.logging.logger import get_logger
+
+logger = get_logger(__name__)
+
+_DEFAULT_RAG_IMAGE_PROMPT = """Analyze this image in detail for a knowledge base RAG index.
+Extract and describe:
+1. Main subject, visual structure, and diagram/chart type (if applicable).
+2. All visible text, labels, numbers, and titles (OCR).
+3. Relationships, flow steps, or data trends shown.
+Provide a clear, detailed, searchable text description.
+"""
+
+_DEFAULT_OCR_PROMPT = "Extract and transcribe all visible text from this image exactly as written."
+
+
+class GeminiVisionService(IVisionService):
+    """Google Gemini Vision (VLM) Service implementation."""
+
+    def __init__(self, config: GeminiVisionConfig | None = None) -> None:
+        if config is None:
+            full_config: AIConfig = get_ai_config()
+            config = full_config.vision
+        self._config = config
+
+        genai.configure(api_key=self._config.api_key)
+        self._genai_model = genai.GenerativeModel(self._config.model)
+
+    def _get_generation_config(self) -> GenerationConfig:
+        return GenerationConfig(
+            temperature=self._config.temperature,
+            max_output_tokens=self._config.max_output_tokens,
+        )
+
+    async def analyze_image(
+        self,
+        image_path: str,
+        prompt: str,
+    ) -> str:
+        """Analyse an image file from path."""
+        if not os.path.exists(image_path):
+            raise DomainValidationError(f"Image file not found at path: {image_path}")
+
+        try:
+            image = Image.open(image_path)
+            response = await self._genai_model.generate_content_async(
+                [prompt, image],
+                generation_config=self._get_generation_config(),
+            )
+            return response.text if response and response.text else ""
+        except Exception as exc:
+            logger.error("Failed to analyze image at %s: %s", image_path, str(exc))
+            raise
+
+    async def analyze_image_bytes(
+        self,
+        image_bytes: bytes,
+        mime_type: str,
+        prompt: str,
+    ) -> str:
+        """Analyse image bytes in memory."""
+        import io
+        try:
+            image = Image.open(io.BytesIO(image_bytes))
+            response = await self._genai_model.generate_content_async(
+                [prompt, image],
+                generation_config=self._get_generation_config(),
+            )
+            return response.text if response and response.text else ""
+        except Exception as exc:
+            logger.error("Failed to analyze image bytes: %s", str(exc))
+            raise
+
+    async def describe_for_rag(self, image_path: str) -> str:
+        """Generate a rich text description of an image for RAG vector indexing."""
+        return await self.analyze_image(image_path, _DEFAULT_RAG_IMAGE_PROMPT)
+
+    async def extract_text_from_image(self, image_path: str) -> str:
+        """Extract visible text from image (Visual OCR)."""
+        return await self.analyze_image(image_path, _DEFAULT_OCR_PROMPT)
