@@ -36,17 +36,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src.config.settings import get_settings
 
 # Import all models so Alembic discovers them for autogenerate.
-# Add new model imports here as each module is implemented.
 from src.infrastructure.database.base import Base  # noqa: F401 — required for metadata
-
-# Future model imports (uncomment as each module is implemented):
-# from src.infrastructure.database.models.user_model import UserModel        # noqa: F401
-# from src.infrastructure.database.models.document_model import DocumentModel # noqa: F401
-# from src.infrastructure.database.models.chunk_model import ChunkModel      # noqa: F401
-# from src.infrastructure.database.models.conversation_model import ConversationModel  # noqa: F401
-# from src.infrastructure.database.models.message_model import MessageModel  # noqa: F401
-# from src.infrastructure.database.models.report_model import ReportModel    # noqa: F401
-# from src.infrastructure.database.models.session_model import SessionModel  # noqa: F401
+from src.infrastructure.database.models.user_model import UserModel  # noqa: F401
+from src.infrastructure.database.models.document_model import DocumentModel  # noqa: F401
+from src.infrastructure.database.models.chunk_model import ChunkModel  # noqa: F401
+from src.infrastructure.database.models.conversation_model import ConversationModel  # noqa: F401
+from src.infrastructure.database.models.message_model import MessageModel  # noqa: F401
+from src.infrastructure.database.models.report_model import ReportModel  # noqa: F401
+from src.infrastructure.database.models.session_model import SessionModel  # noqa: F401
 
 # ── Alembic config object ────────────────────────────────────────────────────
 config = context.config

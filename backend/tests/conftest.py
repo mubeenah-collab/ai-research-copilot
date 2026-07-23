@@ -25,10 +25,16 @@ Running tests:
 """
 from __future__ import annotations
 
+import os
 import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+
+# Set default test environment variables if not present in environment
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-unit-testing-32bytes")
+os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://test:test@localhost:5432/test_db")
+os.environ.setdefault("GOOGLE_API_KEY", "test-google-api-key")
 
 from src.config.settings import Settings, get_settings
 
