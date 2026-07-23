@@ -12,6 +12,7 @@ python-multipart==0.0.20          # Required for file uploads
 # ── Pydantic v2 + Settings ────────────────────────────────────────────────────
 pydantic==2.10.4
 pydantic-settings==2.7.0
+email-validator==2.2.0
 
 # ── Database: PostgreSQL + Async SQLAlchemy ───────────────────────────────────
 sqlalchemy[asyncio]==2.0.36
