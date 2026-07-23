@@ -33,7 +33,7 @@ langchain-community==0.3.15       # Community loaders (PDF, DOCX, etc.)
 langchain-chroma==0.2.2           # ChromaDB vector store integration
 
 # ── ChromaDB ──────────────────────────────────────────────────────────────────
-chromadb==0.6.3
+chromadb==0.5.23
 
 # ── Document Processing ───────────────────────────────────────────────────────
 pypdf==5.1.0                      # PDF loader
