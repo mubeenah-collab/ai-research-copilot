@@ -63,7 +63,8 @@ class SQLAlchemyDocumentRepository(IDocumentRepository):
     async def create(self, document: Document) -> Document:
         model = self._to_model(document)
         self._session.add(model)
-        await self._session.flush()
+        await self._session.commit()
+        await self._session.refresh(model)
         return self._to_entity(model)
 
     async def get_by_id(self, document_id: UUID) -> Document | None:
@@ -99,7 +100,8 @@ class SQLAlchemyDocumentRepository(IDocumentRepository):
             model.chunk_count = document.chunk_count
             model.error_message = document.error_message
             model.updated_at = document.updated_at
-            await self._session.flush()
+            await self._session.commit()
+            await self._session.refresh(model)
             return self._to_entity(model)
         else:
             return await self.create(document)
@@ -107,7 +109,7 @@ class SQLAlchemyDocumentRepository(IDocumentRepository):
     async def delete(self, document_id: UUID) -> None:
         stmt = delete(DocumentModel).where(DocumentModel.id == document_id)
         await self._session.execute(stmt)
-        await self._session.flush()
+        await self._session.commit()
 
     async def count_by_user_id(self, user_id: UUID) -> int:
         stmt = (

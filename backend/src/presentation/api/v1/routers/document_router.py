@@ -88,8 +88,6 @@ async def upload_document(
         background_tasks.add_task(
             process_document_background,
             document_id=res.id,
-            document_repository=doc_repo,
-            rag_chain=rag_chain,
         )
 
         return DocumentResponse(
