@@ -46,14 +46,13 @@ async def chat(
     req: ChatRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    orchestrator: MultimodalOrchestrator = Depends(get_multimodal_orchestrator),
 ) -> ChatResponse:
     """Execute a conversational AI turn."""
     use_case = ChatUseCase(
         conversation_repository=get_conversation_repository(db),
         message_repository=get_message_repository(db),
-        orchestrator=get_multimodal_orchestrator(
-            get_llm_service(),
-        ),
+        orchestrator=orchestrator,
     )
 
     try:
