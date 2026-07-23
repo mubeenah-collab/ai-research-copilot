@@ -40,7 +40,7 @@ services:
 
   # ── ChromaDB Vector Store ────────────────────────────────────────
   chromadb:
-    image: chromadb/chroma:latest
+    image: chromadb/chroma:0.5.23
     container_name: ai_copilot_chroma
     restart: unless-stopped
     ports:
