@@ -17,6 +17,7 @@ from src.application.use_cases.ai.generate_report_use_case import GenerateReport
 from src.domain.entities.user import User
 from src.domain.errors.domain_error import DomainError
 from src.domain.errors.not_found_error import NotFoundError
+from src.infrastructure.ai.agents.crew_orchestrator import ReportCrewOrchestrator
 from src.presentation.api.v1.schemas.report_schemas import (
     GenerateReportRequest,
     ReportResponse,
@@ -42,12 +43,13 @@ async def generate_report(
     req: GenerateReportRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    orchestrator: ReportCrewOrchestrator = Depends(get_crew_orchestrator),
 ) -> ReportResponse:
     """Synthesize Markdown report from document sources."""
     use_case = GenerateReportUseCase(
         report_repository=get_report_repository(db),
         chunk_repository=get_chunk_repository(db),
-        orchestrator=get_crew_orchestrator(),
+        orchestrator=orchestrator,
     )
 
     try:
