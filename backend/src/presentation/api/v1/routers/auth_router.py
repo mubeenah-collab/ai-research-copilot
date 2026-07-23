@@ -151,6 +151,7 @@ async def refresh(
     "/logout",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
+    response_model=None,
     summary="Logout user and revoke refresh session",
 )
 async def logout(

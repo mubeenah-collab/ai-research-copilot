@@ -160,6 +160,7 @@ async def list_documents(
     "/{document_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
+    response_model=None,
     summary="Delete a document, file, chunks, and vector embeddings",
 )
 async def delete_document(
