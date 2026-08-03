@@ -1,4 +1,4 @@
-# 🚀 AI Research Copilot — Production Enterprise SaaS
+# AI Research Copilot — Production Enterprise SaaS
 
 [![Production Ready](https://img.shields.io/badge/Production_Ready-100%25-brightgreen?style=for-the-badge&logo=vercel)](https://vercel.com)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
@@ -15,14 +15,14 @@ Ready for production deployment on **Vercel** (Frontend) and **Render** (Backend
 
 ---
 
-## ✨ Production Features & Audit Summary
+## Production Features & Audit Summary
 
-- **🌐 Grounded Multimodal RAG Pipeline**: Ingest textual documents (`.pdf`, `.txt`, `.md`, `.docx`, `.csv`, `.xlsx`) and visual media (`.png`, `.jpg`) with fallback OCR text extraction.
-- **🏷️ Strict Citation & Grounding Engine**: Answers are strictly grounded in retrieved passages with interactive inline citation badges (`↗ 1`) and scroll-to-source highlighting.
-- **🤖 CrewAI Multi-Agent Research Studio**: Specialized multi-agent crews synthesize comprehensive publication-grade markdown research reports.
-- **🔒 Enterprise Security**: Decoupled JWT authentication (access & refresh tokens), bcrypt password hashing, input validation, and user-isolated document vaults.
-- **💎 Glassmorphic Dark Design**: Built with React 19, TypeScript, and Tailwind CSS v4 featuring fluid micro-animations, loading skeletons, responsive layouts, and interactive components.
-- **⚡ Production Operational Readiness**:
+- **Grounded Multimodal RAG Pipeline**: Ingest textual documents (`.pdf`, `.txt`, `.md`, `.docx`, `.csv`, `.xlsx`) and visual media (`.png`, `.jpg`) with fallback OCR text extraction.
+- **Strict Citation & Grounding Engine**: Answers are strictly grounded in retrieved passages with interactive inline citation badges (`↗ 1`) and scroll-to-source highlighting.
+- **CrewAI Multi-Agent Research Studio**: Specialized multi-agent crews synthesize comprehensive publication-grade markdown research reports.
+- **Enterprise Security**: Decoupled JWT authentication (access & refresh tokens), bcrypt password hashing, input validation, and user-isolated document vaults.
+- **Glassmorphic Dark Design**: Built with React 19, TypeScript, and Tailwind CSS v4 featuring fluid micro-animations, loading skeletons, responsive layouts, and interactive components.
+- **Production Operational Readiness**:
   - `postgresql+asyncpg` driver scheme auto-sanitization for Render PostgreSQL.
   - Automatic fallback from ChromaDB HTTP mode to embedded `PersistentClient`.
   - Rate limiting via `slowapi` and CORS enforcement.
@@ -30,7 +30,7 @@ Ready for production deployment on **Vercel** (Frontend) and **Render** (Backend
 
 ---
 
-## 🛠️ Technology Stack
+## Technology Stack
 
 | Layer | Technologies & Frameworks |
 |:---|:---|
@@ -42,7 +42,7 @@ Ready for production deployment on **Vercel** (Frontend) and **Render** (Backend
 
 ---
 
-## 🏗️ System Architecture
+## System Architecture
 
 ```text
                      ┌────────────────────────┐
@@ -70,7 +70,7 @@ Ready for production deployment on **Vercel** (Frontend) and **Render** (Backend
 
 ---
 
-## 🚀 Live Deployment Guide
+##  Live Deployment Guide
 
 ### Deploy Backend to Render
 
@@ -93,7 +93,7 @@ For detailed setup instructions, see 🚀 [DEPLOYMENT.md](file:///c:/AI%20Copilo
 
 ---
 
-## 📁 Repository Structure
+## Repository Structure
 
 ```text
 ai-research-copilot/
@@ -124,7 +124,7 @@ ai-research-copilot/
 
 ---
 
-## ⚡ Local Quick Start (Docker)
+## Local Quick Start (Docker)
 
 ```bash
 cp .env.example .env
@@ -139,6 +139,6 @@ Access local endpoints:
 
 ---
 
-## ⚖️ License
+## License
 
 Distributed under the MIT License. See `LICENSE` for details.
