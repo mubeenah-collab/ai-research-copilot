@@ -1,14 +1,5 @@
 # AI Research Copilot — Production Enterprise SaaS
 
-[![Production Ready](https://img.shields.io/badge/Production_Ready-100%25-brightgreen?style=for-the-badge&logo=vercel)](https://vercel.com)
-[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![ChromaDB](https://img.shields.io/badge/ChromaDB-0.5.23-FF6F61?style=for-the-badge)](https://www.trychroma.com/)
-[![Render](https://img.shields.io/badge/Render-Deployed-46E3B7?style=for-the-badge&logo=render&logoColor=black)](https://render.com)
-[![License](https://img.shields.io/badge/License-MIT-green.style=for-the-badge)](LICENSE)
-
 An enterprise-grade, multimodal AI copilot and research synthesis engine designed with **Domain-Driven Design (DDD)** and **Clean Architecture**. Integrates **Google Gemini 1.5 Pro / Vision**, **ChromaDB**, **LangChain**, and **CrewAI Multi-Agent Teams** for high-precision grounded RAG querying, visual diagram analysis, interactive source citations, and automated research report synthesis.
 
 Ready for production deployment on **Vercel** (Frontend) and **Render** (Backend API + Managed PostgreSQL).
