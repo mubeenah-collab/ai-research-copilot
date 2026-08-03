@@ -29,10 +29,29 @@ class ChromaVectorRepository(IVectorRepository):
 
     def _get_or_create_collection(self) -> Any:
         """Get or create the configured ChromaDB collection."""
-        return self._client.get_or_create_collection(
-            name=self._config.collection_name,
-            metadata={"hnsw:space": "cosine"},
-        )
+        try:
+            return self._client.get_or_create_collection(
+                name=self._config.collection_name,
+                metadata={"hnsw:space": "cosine"},
+            )
+        except Exception as exc:
+            logger.warning(
+                "ChromaDB collection creation failed on primary client (%s). "
+                "Falling back to embedded PersistentClient at %s",
+                str(exc),
+                self._config.persist_directory,
+            )
+            import chromadb
+            from chromadb.config import Settings as ChromaSettings
+
+            self._client = chromadb.PersistentClient(
+                path=self._config.persist_directory,
+                settings=ChromaSettings(anonymized_telemetry=False),
+            )
+            return self._client.get_or_create_collection(
+                name=self._config.collection_name,
+                metadata={"hnsw:space": "cosine"},
+            )
 
     async def upsert(
         self,

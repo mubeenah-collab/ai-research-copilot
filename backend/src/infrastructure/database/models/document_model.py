@@ -2,21 +2,13 @@
 DocumentModel — Infrastructure Layer (SQLAlchemy ORM).
 
 Maps the `documents` table to the Document domain entity.
-
-Table: documents
-Indexes:
-  - documents_pkey         : PRIMARY KEY (id)
-  - ix_documents_user_id   : (user_id) — user's document list
-  - ix_documents_status    : (status)  — background worker polling
-  - ix_documents_user_status: (user_id, status) — filtered listing
 """
 from __future__ import annotations
 
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String, Text
-from sqlalchemy.dialects.postgresql import UUID as PGUUID
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String, Text, UUID as GenericUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.infrastructure.database.base import Base
@@ -30,12 +22,11 @@ class DocumentModel(Base):
         Index("ix_documents_user_status", "user_id", "status"),
     )
 
-    # ── Columns ───────────────────────────────────────────────────────────────
     id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
+        GenericUUID(as_uuid=True), primary_key=True, default=uuid4
     )
     user_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True),
+        GenericUUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
@@ -53,7 +44,6 @@ class DocumentModel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
-    # ── Relationships ────────────────────────────────────────────────────────
     user: Mapped["UserModel"] = relationship(  # type: ignore[name-defined]
         "UserModel", back_populates="documents", lazy="noload"
     )

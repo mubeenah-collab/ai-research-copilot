@@ -1,8 +1,8 @@
 """
 GeminiEmbeddingService — Infrastructure Layer.
 
-Concrete implementation of IEmbeddingService using Google Gemini (models/text-embedding-004).
-Dimensionality: 768 float vector.
+Concrete implementation of IEmbeddingService using Google Gemini (models/gemini-embedding-001).
+Dimensionality: 3072 float vector.
 Distinguishes retrieval_document and retrieval_query task types for optimal search accuracy.
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ from src.infrastructure.logging.logger import get_logger
 
 logger = get_logger(__name__)
 
-_EMBEDDING_DIMENSION = 768
+_EMBEDDING_DIMENSION = 3072  # gemini-embedding-001 produces 3072-dimensional vectors
 
 
 class GeminiEmbeddingService(IEmbeddingService):
@@ -80,7 +80,7 @@ class GeminiEmbeddingService(IEmbeddingService):
 
 
     def get_embedding_dimension(self) -> int:
-        """Return the vector dimensionality (768 for text-embedding-004)."""
+        """Return the vector dimensionality (3072 for gemini-embedding-001)."""
         return _EMBEDDING_DIMENSION
 
 

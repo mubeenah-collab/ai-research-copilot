@@ -28,19 +28,36 @@ from src.infrastructure.ai.prompts.prompt_registry import (
 from src.infrastructure.ai.rag.rag_chain import RAGChain
 from src.infrastructure.logging.logger import get_logger
 
+from src.domain.errors.validation_error import DomainValidationError
+from src.infrastructure.logging.logger import get_logger
+
 logger = get_logger(__name__)
 
 
-def _resolve_image_path(image_path: str | None) -> str | None:
+def _resolve_image_path(image_path: str) -> str:
+    """Validate and resolve an image file path securely."""
     if not image_path:
-        return None
-    if os.path.exists(image_path):
-        return image_path
+        return ""
+
+    import tempfile
     settings = get_settings()
-    candidate = os.path.join(str(settings.upload_raw_dir), os.path.basename(image_path))
-    if os.path.exists(candidate):
-        return candidate
-    return image_path
+    base_dir = os.path.realpath(str(settings.upload_raw_dir))
+    temp_dir = os.path.realpath(tempfile.gettempdir())
+    target = os.path.realpath(image_path if os.path.isabs(image_path) else os.path.join(base_dir, image_path))
+
+    # Allow images in upload base directory or temporary directory (for testing/processing)
+    if os.path.exists(target):
+        if (target == base_dir or target.startswith(base_dir + os.sep) or
+            target == temp_dir or target.startswith(temp_dir + os.sep)):
+            return target
+
+    # Fallback: check basename inside base_dir
+    filename = os.path.basename(image_path)
+    fallback_target = os.path.realpath(os.path.join(base_dir, filename))
+    if os.path.exists(fallback_target) and (fallback_target == base_dir or fallback_target.startswith(base_dir + os.sep)):
+        return fallback_target
+
+    raise DomainValidationError(f"Access denied or image file not found for path: '{image_path}'")
 
 
 @dataclass(frozen=True)

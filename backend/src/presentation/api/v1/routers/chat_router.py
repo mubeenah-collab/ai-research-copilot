@@ -5,16 +5,18 @@ FastAPI APIRouter for Conversational Multimodal AI:
   - POST /chat        (Full conversational turn with RAG/VLM/Hybrid)
   - POST /chat/stream (SSE Streaming conversational response)
 """
-from __future__ import annotations
-
+import io
 import json
 import os
 from typing import AsyncGenerator
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
+from PIL import Image
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.app import limiter
 
 from src.application.dtos.ai_dtos import ChatRequestDTO
 from src.application.use_cases.ai.chat_use_case import ChatUseCase
@@ -53,7 +55,9 @@ router = APIRouter(prefix="/chat", tags=["Chat"])
     status_code=status.HTTP_201_CREATED,
     summary="Upload an image file for multimodal vision chat",
 )
+@limiter.limit("20/minute")
 async def upload_chat_image(
+    request: Request,
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
 ) -> UploadChatImageResponse:
@@ -68,6 +72,16 @@ async def upload_chat_image(
 
     file_bytes = await file.read()
     file_size = len(file_bytes)
+
+    # Validate image binary contents using Pillow
+    try:
+        img = Image.open(io.BytesIO(file_bytes))
+        img.verify()
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid or corrupted image file '{file.filename}'. Image verification failed: {str(exc)}",
+        ) from exc
 
     stored_filename = f"chat_{uuid4().hex}{ext}"
     upload_dir = str(settings.upload_raw_dir)

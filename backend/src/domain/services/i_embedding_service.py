@@ -5,7 +5,7 @@ Abstract interface for converting text into vector embeddings.
 
 Concrete implementation:
     src/infrastructure/ai/embeddings/gemini_embedding_service.py
-    Uses: google-generativeai (models/text-embedding-004)
+    Uses: google-generativeai (models/gemini-embedding-001)
           + LangChain (GoogleGenerativeAIEmbeddings)
 
 Two task types are distinguished because Gemini's embedding model
@@ -58,10 +58,10 @@ class IEmbeddingService(ABC):
     def get_embedding_dimension(self) -> int:
         """Return the dimensionality of the embedding vectors.
 
-        For models/text-embedding-004: 768 dimensions.
+        For models/gemini-embedding-001: 3072 dimensions.
         ChromaDB uses this value to validate incoming embeddings.
 
         Returns:
-            Integer vector dimension (e.g. 768).
+            Integer vector dimension (e.g. 3072).
         """
         ...

@@ -41,12 +41,12 @@ yarn-error.log*
 *.db
 *.sqlite3
 chroma_db/
-uploads/raw/*
-uploads/processed/*
-uploads/cache/*
-!uploads/raw/.gitkeep
-!uploads/processed/.gitkeep
-!uploads/cache/.gitkeep
+**/uploads/raw/*
+**/uploads/processed/*
+**/uploads/cache/*
+!**/uploads/raw/.gitkeep
+!**/uploads/processed/.gitkeep
+!**/uploads/cache/.gitkeep
 
 # ── Alembic ─────────────────────────────────────────────────────
 # Keep versions tracked
@@ -71,3 +71,8 @@ docker-compose.override.yml
 # ── Logs ────────────────────────────────────────────────────────
 logs/
 *.log
+
+# ── Temporary & Scratch Files ──────────────────────────────────
+structure.txt
+backend/db_cleanup.py
+backend/rag_audit.py

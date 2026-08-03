@@ -91,7 +91,7 @@ class TestRAGChain:
     async def test_ingest_text_document(self) -> None:
         mock_llm = MagicMock()
         mock_embed = AsyncMock()
-        mock_embed.embed_documents.return_value = [[0.1] * 768]
+        mock_embed.embed_documents.return_value = [[0.1] * 3072]
 
         mock_vector_repo = AsyncMock()
         mock_chunk_repo = AsyncMock()
@@ -131,7 +131,7 @@ class TestRAGChain:
         mock_llm.generate.return_value = "According to [Source 1], revenue grew 20%."
 
         mock_embed = AsyncMock()
-        mock_embed.embed_query.return_value = [0.1] * 768
+        mock_embed.embed_query.return_value = [0.1] * 3072
 
         retrieved_chunk = RetrievedChunk(
             chunk_id="chunk-123",

@@ -19,7 +19,7 @@ import os
 from functools import lru_cache
 from typing import Optional
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = Field(default=7, ge=1, le=90)
 
     # ── Database ──────────────────────────────────────────────────────────────
-    DATABASE_URL: str  # ← Required. Must use postgresql+asyncpg:// scheme
+    DATABASE_URL: str  # ← Required. postgresql+asyncpg:// or sqlite+aiosqlite://
     DATABASE_POOL_SIZE: int = Field(default=5, ge=1, le=50)
     DATABASE_MAX_OVERFLOW: int = Field(default=10, ge=0, le=100)
     DATABASE_POOL_TIMEOUT: int = Field(default=30, ge=1)
@@ -95,17 +95,21 @@ class Settings(BaseSettings):
     # ── RAG Pipeline ──────────────────────────────────────────────────────────
     CHUNK_SIZE: int = Field(default=1000, ge=100, le=8000)
     CHUNK_OVERLAP: int = Field(default=200, ge=0)
-    MAX_RETRIEVAL_DOCS: int = Field(default=5, ge=1, le=20)
-    SIMILARITY_THRESHOLD: float = Field(default=0.7, ge=0.0, le=1.0)
+    MAX_RETRIEVAL_DOCS: int = Field(default=8, ge=1, le=20)
+    SIMILARITY_THRESHOLD: float = Field(default=0.45, ge=0.0, le=1.0)
 
     # ── CrewAI ────────────────────────────────────────────────────────────────
     CREWAI_VERBOSE: bool = False
     CREWAI_MAX_ITERATIONS: int = Field(default=10, ge=1, le=50)
 
+    # ── Rate Limiting ─────────────────────────────────────────────────────────
+    RATE_LIMIT_PER_MINUTE: int = Field(default=60, ge=5, le=1000)
+
     # ── CORS ──────────────────────────────────────────────────────────────────
     ALLOWED_ORIGINS: list[str] = [
         "http://localhost:3000",
         "http://localhost:5173",
+        "http://127.0.0.1:5173",
     ]
     ALLOWED_METHODS: list[str] = [
         "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS",
@@ -125,43 +129,73 @@ class Settings(BaseSettings):
     ENABLE_TRACING: bool = False
     METRICS_RETENTION_SECONDS: int = Field(default=3600, ge=60)
 
-    # ── Validators ────────────────────────────────────────────────────────────
+    @field_validator("SECRET_KEY")
+    @classmethod
+    def validate_secret_key(cls, v: str) -> str:
+        """Ensure SECRET_KEY is not a placeholder and meets minimum entropy length."""
+        if "change-this" in v.lower() or len(v) < 32:
+            raise ValueError(
+                "SECRET_KEY must be a secure, high-entropy string at least 32 characters long."
+            )
+        return v
 
-    @field_validator("DATABASE_URL")
+    @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def validate_database_url(cls, v: str) -> str:
-        """Ensure the DATABASE_URL uses the asyncpg driver scheme."""
-        if not v.startswith("postgresql+asyncpg://"):
+        """Ensure the DATABASE_URL uses asyncpg or aiosqlite driver scheme."""
+        if isinstance(v, str):
+            v = v.strip()
+            if v.startswith("postgres://"):
+                v = v.replace("postgres://", "postgresql+asyncpg://", 1)
+            elif v.startswith("postgresql://"):
+                v = v.replace("postgresql://", "postgresql+asyncpg://", 1)
+            elif v.startswith("sqlite://"):
+                v = v.replace("sqlite://", "sqlite+aiosqlite://", 1)
+
+        if not isinstance(v, str) or not (
+            v.startswith("postgresql+asyncpg://") or v.startswith("sqlite+aiosqlite://")
+        ):
             raise ValueError(
-                "DATABASE_URL must use the 'postgresql+asyncpg://' scheme. "
-                f"Got: {v[:30]}..."
+                "DATABASE_URL must use 'postgresql+asyncpg://' or 'sqlite+aiosqlite://'. "
+                f"Got: {str(v)[:30]}..."
             )
+        return v
+
+    @field_validator("ALLOWED_ORIGINS", mode="before")
+    @classmethod
+    def validate_allowed_origins(cls, v: str | list[str]) -> list[str]:
+        """Support comma-separated string or list for ALLOWED_ORIGINS in environment variables."""
+        if isinstance(v, str):
+            v = v.strip()
+            if v.startswith("[") and v.endswith("]"):
+                import json
+                try:
+                    return json.loads(v)
+                except Exception:
+                    pass
+            return [origin.strip() for origin in v.split(",") if origin.strip()]
         return v
 
     @field_validator("CHUNK_OVERLAP")
     @classmethod
-    def validate_chunk_overlap(cls, v: int, info) -> int:
+    def validate_chunk_overlap(cls, v: int) -> int:
         """Ensure chunk overlap is less than chunk size."""
-        # We can't access CHUNK_SIZE here easily in Pydantic v2, so just enforce < 4000
         if v >= 4000:
             raise ValueError("CHUNK_OVERLAP must be less than 4000")
         return v
 
-    # ── Computed Properties ───────────────────────────────────────────────────
-
     @property
     def is_production(self) -> bool:
-        """True when running in production environment."""
         return self.APP_ENV == "production"
 
     @property
     def is_development(self) -> bool:
-        """True when running in development environment."""
         return self.APP_ENV == "development"
 
     @property
     def sync_database_url(self) -> str:
-        """Synchronous database URL for Alembic migrations (uses psycopg2)."""
+        if self.DATABASE_URL.startswith("sqlite+aiosqlite://"):
+            return self.DATABASE_URL.replace("sqlite+aiosqlite://", "sqlite://")
         return self.DATABASE_URL.replace(
             "postgresql+asyncpg://",
             "postgresql+psycopg2://",
@@ -169,36 +203,21 @@ class Settings(BaseSettings):
 
     @property
     def upload_raw_dir(self) -> str:
-        """Absolute path for raw uploaded files."""
         return os.path.join(self.UPLOAD_BASE_DIR, "raw")
 
     @property
     def upload_processed_dir(self) -> str:
-        """Absolute path for processed / extracted files."""
         return os.path.join(self.UPLOAD_BASE_DIR, "processed")
 
     @property
     def upload_cache_dir(self) -> str:
-        """Absolute path for temporary cached files."""
         return os.path.join(self.UPLOAD_BASE_DIR, "cache")
 
     @property
     def max_upload_bytes(self) -> int:
-        """Maximum upload size in bytes."""
         return self.MAX_UPLOAD_SIZE_MB * 1024 * 1024
 
 
 @lru_cache
 def get_settings() -> Settings:
-    """Return the cached singleton Settings instance.
-
-    Using @lru_cache ensures the .env file is read exactly once at startup.
-    Call get_settings.cache_clear() in tests to reset the singleton.
-
-    Returns:
-        Validated Settings instance.
-
-    Raises:
-        ValidationError: If any required setting is missing or invalid.
-    """
     return Settings()

@@ -8,6 +8,7 @@
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
 python-multipart==0.0.20          # Required for file uploads
+slowapi==0.1.9                     # Rate limiting middleware
 
 # ── Pydantic v2 + Settings ────────────────────────────────────────────────────
 pydantic==2.10.4
@@ -63,6 +64,7 @@ grpcio-status==1.71.2
 
 # ── Utilities ─────────────────────────────────────────────────────────────────
 python-dotenv==1.0.1
+setuptools>=70.0.0                 # Required for CrewAI pkg_resources compatibility in Python 3.12+
 
 # ── Testing ───────────────────────────────────────────────────────────────────
 pytest==8.3.4

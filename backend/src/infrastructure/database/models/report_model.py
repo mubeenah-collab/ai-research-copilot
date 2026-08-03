@@ -2,19 +2,13 @@
 ReportModel — Infrastructure Layer (SQLAlchemy ORM).
 
 Maps the `reports` table to the Report domain entity.
-
-Table: reports
-Indexes:
-  - reports_pkey              : PRIMARY KEY (id)
-  - ix_reports_user_created   : (user_id, created_at) — for user report list
 """
 from __future__ import annotations
 
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text
-from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
+from sqlalchemy import DateTime, ForeignKey, Index, String, Text, JSON, UUID as GenericUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.infrastructure.database.base import Base
@@ -28,12 +22,11 @@ class ReportModel(Base):
         Index("ix_reports_user_created", "user_id", "created_at"),
     )
 
-    # ── Columns ───────────────────────────────────────────────────────────────
     id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, default=uuid4
+        GenericUUID(as_uuid=True), primary_key=True, default=uuid4
     )
     user_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True),
+        GenericUUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
@@ -41,10 +34,9 @@ class ReportModel(Base):
     title: Mapped[str] = mapped_column(String(300), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
-    document_ids: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    document_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
-    # ── Relationships ────────────────────────────────────────────────────────
     user: Mapped["UserModel"] = relationship(  # type: ignore[name-defined]
         "UserModel", back_populates="reports", lazy="noload"
     )

@@ -53,13 +53,20 @@ class GeminiVisionService(IVisionService):
         image_path: str,
         prompt: str,
     ) -> str:
-        resolved_path = image_path
-        if not os.path.exists(resolved_path):
-            from src.config.settings import get_settings
-            settings = get_settings()
-            candidate = os.path.join(str(settings.upload_raw_dir), os.path.basename(image_path))
-            if os.path.exists(candidate):
-                resolved_path = candidate
+        from src.config.settings import get_settings
+        settings = get_settings()
+        base_dir = os.path.realpath(str(settings.upload_raw_dir))
+
+        target = os.path.realpath(image_path if os.path.isabs(image_path) else os.path.join(base_dir, image_path))
+        if (target == base_dir or target.startswith(base_dir + os.sep)) and os.path.exists(target):
+            resolved_path = target
+        else:
+            filename = os.path.basename(image_path)
+            fallback_target = os.path.realpath(os.path.join(base_dir, filename))
+            if (fallback_target == base_dir or fallback_target.startswith(base_dir + os.sep)) and os.path.exists(fallback_target):
+                resolved_path = fallback_target
+            else:
+                raise DomainValidationError(f"Image file not found or access denied for path: '{image_path}'")
 
         exists_check = os.path.exists(resolved_path)
         try:

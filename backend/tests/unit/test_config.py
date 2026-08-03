@@ -54,13 +54,13 @@ class TestSettings:
         assert "asyncpg" not in settings.sync_database_url
 
     def test_invalid_database_url_scheme(self) -> None:
-        """Settings should raise ValidationError for non-asyncpg DATABASE_URL."""
+        """Settings should raise ValidationError for unsupported DATABASE_URL scheme."""
         from pydantic import ValidationError
 
         with pytest.raises(ValidationError, match="postgresql\\+asyncpg"):
             Settings(
-                SECRET_KEY="test-secret",
-                DATABASE_URL="postgresql://user:pass@localhost/db",  # Wrong scheme
+                SECRET_KEY="a" * 32,
+                DATABASE_URL="mysql://user:pass@localhost/db",  # Unsupported scheme
                 GOOGLE_API_KEY="test-key",
             )
 

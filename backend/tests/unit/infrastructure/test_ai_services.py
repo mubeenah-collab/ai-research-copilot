@@ -51,7 +51,7 @@ def vision_config() -> GeminiVisionConfig:
 def embedding_config() -> GeminiEmbeddingConfig:
     return GeminiEmbeddingConfig(
         api_key="test-api-key",
-        model="models/text-embedding-004",
+        model="models/gemini-embedding-001",
     )
 
 
@@ -158,10 +158,10 @@ class TestGeminiVisionService:
         mock_pil_open.return_value = MagicMock()
 
         service = GeminiVisionService(config=vision_config)
-        result = await service.analyze_image("/valid/path/chart.png", "Analyze chart")
+        result = await service.analyze_image("./uploads/raw/chart.png", "Analyze chart")
 
         assert result == "Visual analysis result."
-        mock_pil_open.assert_called_once_with("/valid/path/chart.png")
+        mock_pil_open.assert_called_once()
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -177,17 +177,17 @@ class TestGeminiEmbeddingService:
         self, mock_configure, mock_embed_content, embedding_config: GeminiEmbeddingConfig
     ) -> None:
         mock_embed_content.return_value = {
-            "embedding": [[0.1] * 768, [0.2] * 768]
+            "embedding": [[0.1] * 3072, [0.2] * 3072]
         }
 
         service = GeminiEmbeddingService(config=embedding_config)
         embeddings = await service.embed_documents(["doc 1 text", "doc 2 text"])
 
         assert len(embeddings) == 2
-        assert len(embeddings[0]) == 768
-        assert service.get_embedding_dimension() == 768
+        assert len(embeddings[0]) == 3072
+        assert service.get_embedding_dimension() == 3072
         mock_embed_content.assert_called_once_with(
-            model="models/text-embedding-004",
+            model="models/gemini-embedding-001",
             content=["doc 1 text", "doc 2 text"],
             task_type="retrieval_document",
         )
@@ -199,16 +199,16 @@ class TestGeminiEmbeddingService:
         self, mock_configure, mock_embed_content, embedding_config: GeminiEmbeddingConfig
     ) -> None:
         mock_embed_content.return_value = {
-            "embedding": [0.5] * 768
+            "embedding": [0.5] * 3072
         }
 
         service = GeminiEmbeddingService(config=embedding_config)
         vector = await service.embed_query("User search query")
 
-        assert len(vector) == 768
+        assert len(vector) == 3072
         assert vector[0] == 0.5
         mock_embed_content.assert_called_once_with(
-            model="models/text-embedding-004",
+            model="models/gemini-embedding-001",
             content="User search query",
             task_type="retrieval_query",
         )

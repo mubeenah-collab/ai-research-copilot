@@ -1,0 +1,62 @@
+# Render Infrastructure Blueprint — Enterprise Deployment Configuration
+# https://render.com/docs/yaml
+
+services:
+  # ── Backend Web Service (FastAPI + LangChain + ChromaDB + CrewAI) ───────────
+  - type: web
+    name: ai-copilot-backend
+    runtime: python
+    region: oregon
+    plan: free # or starter
+    rootDir: backend
+    buildCommand: "pip install --upgrade pip && pip install -r requirements.txt"
+    startCommand: "python -m alembic upgrade head && uvicorn src.app:create_app --factory --host 0.0.0.0 --port $PORT"
+    healthCheckPath: /health
+    autoDeploy: true
+
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: PORT
+        value: 10000
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ai-copilot-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GOOGLE_API_KEY
+        sync: false # Set in Render Dashboard
+      - key: GEMINI_LLM_MODEL
+        value: gemini-2.5-pro
+      - key: GEMINI_VISION_MODEL
+        value: gemini-2.5-pro
+      - key: GEMINI_EMBEDDING_MODEL
+        value: models/text-embedding-004
+      - key: CHROMA_USE_HTTP_CLIENT
+        value: "false"
+      - key: CHROMA_PERSIST_DIRECTORY
+        value: /var/data/chroma
+      - key: UPLOAD_BASE_DIR
+        value: /var/data/uploads
+      - key: ALLOWED_ORIGINS
+        value: "https://ai-research-copilot.vercel.app,http://localhost:3000,http://localhost:5173"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: LOG_FORMAT
+        value: json
+
+    disk:
+      name: ai-copilot-storage
+      mountPath: /var/data
+      sizeGB: 1
+
+databases:
+  # ── PostgreSQL Managed Database Service ────────────────────────────────────
+  - name: ai-copilot-db
+    databaseName: ai_copilot
+    user: ai_copilot_user
+    plan: free # or starter
+    region: oregon

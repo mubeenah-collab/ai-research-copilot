@@ -25,8 +25,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aipassword}
       POSTGRES_DB: ${POSTGRES_DB:-ai_copilot}
       PGDATA: /var/lib/postgresql/data/pgdata
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+    # PostgreSQL is accessible only within ai_copilot_net network (no host exposure)
+    expose:
+      - "5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -44,7 +45,7 @@ services:
     container_name: ai_copilot_chroma
     restart: unless-stopped
     ports:
-      - "${CHROMA_PORT:-8001}:8000"
+      - "127.0.0.1:${CHROMA_PORT:-8001}:8000"
     volumes:
       - chroma_data:/chroma/chroma
     environment:
@@ -79,6 +80,7 @@ services:
       CHROMA_USE_HTTP_CLIENT: "true"
       APP_ENV: ${APP_ENV:-production}
       DEBUG: "false"
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     volumes:

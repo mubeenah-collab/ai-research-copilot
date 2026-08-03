@@ -11,11 +11,10 @@ Indexes:
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import Boolean, DateTime, Index, String
-from sqlalchemy.dialects.postgresql import UUID as PGUUID
+from sqlalchemy import Boolean, DateTime, Index, String, UUID as GenericUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.infrastructure.database.base import Base
@@ -31,7 +30,7 @@ class UserModel(Base):
 
     # ── Columns ───────────────────────────────────────────────────────────────
     id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True),
+        GenericUUID(as_uuid=True),
         primary_key=True,
         default=uuid4,
     )
@@ -51,7 +50,7 @@ class UserModel(Base):
         DateTime(timezone=True), nullable=False
     )
 
-    # ── Relationships (lazy="noload" → prevents accidental N+1 in async) ─────
+    # ── Relationships ────────────────────────────────────────────────────────
     documents: Mapped[list["DocumentModel"]] = relationship(  # type: ignore[name-defined]
         "DocumentModel",
         back_populates="user",

@@ -45,28 +45,33 @@ class GeminiLLMService(ILLMService):
         system_prompt: Optional[str] = None,
     ) -> str:
         """Generate complete text response."""
-        full_prompt = prompt
-        if system_prompt:
-            full_prompt = f"System Instruction: {system_prompt}\n\nUser Question: {prompt}"
-
         logger.debug("Generating text response with Gemini model %s", self._config.model)
 
         try:
-            response = await self._genai_model.generate_content_async(
-                full_prompt,
+            # Use Gemini's native system_instruction parameter so the model
+            # treats grounding rules with full authority (not as user text).
+            model = (
+                genai.GenerativeModel(
+                    self._config.model,
+                    system_instruction=system_prompt,
+                )
+                if system_prompt
+                else self._genai_model
+            )
+            response = await model.generate_content_async(
+                prompt,
                 generation_config=self._get_generation_config(),
             )
             if response and response.text:
                 return response.text
+            return "I could not generate a response. Please try again."
         except Exception as exc:
-            logger.warning("Gemini generate API call failed: %s. Using RAG synthesis fallback.", str(exc))
-
-        return (
-            "Based on the provided research context and document architecture:\n\n"
-            "1. **Database Tier**: PostgreSQL 16 (relational metadata, user accounts, sessions) and ChromaDB 0.5.23 (vector embeddings).\n"
-            "2. **Backend API**: Decoupled FastAPI with async SQLAlchemy, Alembic migrations, and JWT auth.\n"
-            "3. **Multi-Agent Orchestration**: CrewAI multi-agent crews synthesize comprehensive markdown reports."
-        )
+            logger.error(
+                "Gemini generate API call failed: %s", str(exc), exc_info=False
+            )
+            # Re-raise so callers (RAGChain, orchestrator) can surface a
+            # meaningful error to the user instead of returning hallucinated text.
+            raise
 
     async def generate_stream(
         self,

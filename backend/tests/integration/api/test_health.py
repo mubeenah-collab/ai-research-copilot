@@ -39,10 +39,15 @@ async def test_health_check_fields(client: AsyncClient) -> None:
 
 @pytest.mark.asyncio
 async def test_metrics_endpoint(client: AsyncClient) -> None:
-    """GET /metrics should return a valid metrics snapshot."""
-    response = await client.get("/metrics")
+    """GET /metrics should return a valid metrics snapshot when authorized."""
+    from src.config.settings import get_settings
+    settings = get_settings()
 
-    # Metrics may be disabled in some configs — accept both 200 and 404
+    # Pass the required X-Metrics-Key header
+    headers = {"X-Metrics-Key": settings.SECRET_KEY[:32]}
+    response = await client.get("/metrics", headers=headers)
+
+    # Metrics may be disabled or enabled — accept 200 or 404
     assert response.status_code in (200, 404)
 
     if response.status_code == 200:

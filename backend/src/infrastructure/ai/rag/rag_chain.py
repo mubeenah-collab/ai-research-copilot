@@ -88,7 +88,8 @@ class RAGChain:
             from src.infrastructure.ai.rag.document_loader import LoadedPage
             pages = [LoadedPage(content=desc_text, metadata={"is_image_ocr": True})]
         else:
-            pages = DocumentLoader.load(document.file_path, document.document_type)
+            import asyncio
+            pages = await asyncio.to_thread(DocumentLoader.load, document.file_path, document.document_type)
 
         # 2. Split pages into Chunk entities
         chunks = self._splitter.split_pages_into_chunks(
@@ -186,10 +187,32 @@ class RAGChain:
         )
 
         # 5. Generate grounded response with LLM
-        answer = await self._llm.generate(
-            prompt=user_prompt,
-            system_prompt=system_prompt,
-        )
+        try:
+            answer = await self._llm.generate(
+                prompt=user_prompt,
+                system_prompt=system_prompt,
+            )
+        except Exception as exc:
+            error_type = type(exc).__name__
+            # Surface rate-limit and quota errors clearly
+            if "429" in str(exc) or "quota" in str(exc).lower() or "rate" in str(exc).lower():
+                answer = (
+                    "⚠️ **Gemini API rate limit reached.** "
+                    "The retrieved context is shown in the citations below, but the AI could not generate "
+                    "a response right now. Please wait a moment and try again.\n\n"
+                    "_Tip: The free tier allows 20 requests/day. Consider upgrading your Google AI plan._"
+                )
+            else:
+                answer = (
+                    f"⚠️ **AI service error** (`{error_type}`): The language model could not generate a response. "
+                    "The retrieved context is available in the source citations below."
+                )
+            logger.error("LLM generation failed during RAG query: %s", str(exc))
+
+        # 5b. Post-process: ensure source attribution is always visible.
+        # If Gemini did not include any [Source N] tags, append a source
+        # attribution footer so the user always knows which documents were used.
+        answer = self._inject_source_footer(answer, relevant_chunks)
 
         # 6. Map retrieved chunks to Source citations
         sources = [
@@ -209,3 +232,38 @@ class RAGChain:
             sources=sources,
             retrieved_chunks=relevant_chunks,
         )
+
+    # ── Private helpers ───────────────────────────────────────────────────────
+
+    @staticmethod
+    def _inject_source_footer(answer: str, chunks: list) -> str:
+        """Ensure the answer always attributes its sources.
+
+        If the LLM already included [Source N] inline tags, trust it and
+        return the answer unchanged.  Otherwise, append a compact source
+        attribution block that maps each unique document + page to the
+        corresponding [Source N] number the frontend will render as a badge.
+        """
+        import re
+
+        # Check if the model already added citation tags
+        if re.search(r"\[Source\s+\d+\]", answer, re.IGNORECASE):
+            return answer  # Model cited correctly — nothing to do
+
+        # Build a deduplicated list of sources: (Source N, doc name, page)
+        seen: set[tuple[str, str | None]] = set()
+        attribution_lines: list[str] = []
+        for i, rc in enumerate(chunks, 1):
+            key = (rc.document_name, str(rc.page_number) if rc.page_number else None)
+            if key not in seen:
+                seen.add(key)
+                page_str = f", p. {rc.page_number}" if rc.page_number else ""
+                attribution_lines.append(f"[Source {i}] {rc.document_name}{page_str}")
+
+        if not attribution_lines:
+            return answer
+
+        footer = "\n\n---\n**Sources used in this answer:**\n" + "\n".join(
+            f"- {line}" for line in attribution_lines
+        )
+        return answer.rstrip() + footer

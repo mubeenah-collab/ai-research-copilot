@@ -47,8 +47,9 @@ class TestDocumentAPI:
 
     @patch("builtins.open", create=True)
     @patch("os.makedirs")
+    @patch("src.presentation.api.v1.routers.document_router.process_document_background")
     @pytest.mark.asyncio
-    async def test_upload_document_endpoint(self, mock_makedirs, mock_open, app, test_user, mock_db_session) -> None:
+    async def test_upload_document_endpoint(self, mock_bg_task, mock_makedirs, mock_open, app, test_user, mock_db_session) -> None:
         mock_doc_repo = AsyncMock()
         mock_doc_repo.create.side_effect = lambda d: d
 

@@ -35,22 +35,33 @@ def get_chroma_client(config: ChromaConfig | None = None) -> Any:
         config = get_chroma_config()
 
     if config.use_http_client:
-        logger.info("Connecting to ChromaDB HTTP server at %s", config.http_url)
-        _client_instance = chromadb.HttpClient(
-            host=config.host,
-            port=config.port,
-            settings=ChromaSettings(anonymized_telemetry=False),
-        )
-    else:
-        logger.info(
-            "Using in-process ChromaDB PersistentClient at %s",
-            config.persist_directory,
-        )
-        _client_instance = chromadb.PersistentClient(
-            path=config.persist_directory,
-            settings=ChromaSettings(anonymized_telemetry=False),
-        )
+        try:
+            logger.info("Connecting to ChromaDB HTTP server at %s", config.http_url)
+            client = chromadb.HttpClient(
+                host=config.host,
+                port=config.port,
+                settings=ChromaSettings(anonymized_telemetry=False),
+            )
+            # Test connection heartbeat
+            client.heartbeat()
+            _client_instance = client
+            return _client_instance
+        except Exception as exc:
+            logger.warning(
+                "Could not connect to ChromaDB HTTP server (%s). "
+                "Falling back to embedded PersistentClient at %s",
+                str(exc),
+                config.persist_directory,
+            )
 
+    logger.info(
+        "Using in-process ChromaDB PersistentClient at %s",
+        config.persist_directory,
+    )
+    _client_instance = chromadb.PersistentClient(
+        path=config.persist_directory,
+        settings=ChromaSettings(anonymized_telemetry=False),
+    )
     return _client_instance
 
 

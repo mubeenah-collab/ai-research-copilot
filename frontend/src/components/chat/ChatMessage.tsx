@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Bot, User as UserIcon, BookOpen, Image as ImageIcon } from 'lucide-react';
 import type { ChatMessage as ChatMessageType } from '../../api/chat';
 import { SourceCitationCard } from './SourceCitationCard';
+import { parseAnswerWithCitations } from './CitationBadge';
 
 interface ChatMessageProps {
   message: ChatMessageType;
@@ -9,6 +10,19 @@ interface ChatMessageProps {
 
 export const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
   const isAssistant = message.role === 'assistant';
+  const [hoveredCitation, setHoveredCitation] = useState<number | null>(null);
+
+  const hasSources = isAssistant && message.sources && message.sources.length > 0;
+
+  // Render the answer text — replace [Source N] with interactive badges
+  const renderedContent = hasSources
+    ? parseAnswerWithCitations(
+        message.content,
+        message.sources,
+        hoveredCitation,
+        setHoveredCitation,
+      )
+    : message.content;
 
   return (
     <div className={`flex space-x-3 mb-6 ${isAssistant ? 'justify-start' : 'justify-end'}`}>
@@ -33,13 +47,13 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
           </div>
         )}
 
-        {/* Message Content */}
+        {/* Message Content — with inline citation badges for assistant */}
         <div className="text-sm leading-relaxed whitespace-pre-wrap font-sans">
-          {message.content}
+          {renderedContent}
         </div>
 
         {/* Grounded Source Citations */}
-        {isAssistant && message.sources && message.sources.length > 0 && (
+        {hasSources && (
           <div className="mt-4 pt-3 border-t border-white/10">
             <div className="flex items-center space-x-1.5 text-xs text-indigo-300 font-semibold mb-2">
               <BookOpen className="w-3.5 h-3.5" />
@@ -48,7 +62,18 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
 
             <div className="space-y-2">
               {message.sources.map((src, idx) => (
-                <SourceCitationCard key={`${src.document_id}-${idx}`} source={src} />
+                <div
+                  key={`${src.document_id}-${idx}`}
+                  id={`citation-${idx + 1}`}
+                  className="transition-all duration-300 rounded-xl"
+                >
+                  <SourceCitationCard
+                    source={src}
+                    index={idx + 1}
+                    highlighted={hoveredCitation === idx + 1}
+                    onHover={setHoveredCitation}
+                  />
+                </div>
               ))}
             </div>
           </div>

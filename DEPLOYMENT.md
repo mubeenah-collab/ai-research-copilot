@@ -1,131 +1,150 @@
-# 🚀 Production Deployment Guide
+# 🚀 Production Deployment Guide — Vercel & Render Architecture
 
-This guide provides instructions for deploying **AI Research Copilot** in production environments using **Docker Compose** or Kubernetes.
+This guide provides end-to-end instructions for deploying **AI Research Copilot** using the target production architecture:
+
+- **Frontend:** Vercel (React 19 + Vite SPA)
+- **Backend:** Render Web Service (FastAPI 0.115+ / Python 3.12)
+- **Database:** Render PostgreSQL Managed Database
+- **Vector Storage:** ChromaDB `PersistentClient` mounted on Render Persistent Storage Disk (`/var/data/chroma`)
+- **AI Engine:** Google Gemini API (`gemini-2.5-pro`, `models/text-embedding-004`)
 
 ---
 
-## 📋 Infrastructure Requirements
+## 🏗️ Architecture Blueprint
 
-| Component | Minimum Specification | Recommended Specification |
+```text
+                     ┌────────────────────────┐
+                     │     Vercel Frontend    │
+                     │ (React 19 / Vite SPA)  │
+                     └───────────┬────────────┘
+                                 │ HTTPS / REST (JWT Auth)
+                                 ▼
+                     ┌────────────────────────┐
+                     │   Render Web Service   │
+                     │   (FastAPI Backend)    │
+                     └────┬──────────────┬────┘
+                          │              │
+       ┌──────────────────┴─┐          ┌─┴──────────────────┐
+       │ Render PostgreSQL  │          │ Render Disk Storage│
+       │ (Users, Docs, Msg) │          │ (/var/data/chroma) │
+       └────────────────────┘          └────────────────────┘
+                                         │
+                                         ▼
+                               ┌───────────────────┐
+                               │ Google Gemini API │
+                               │ (gemini-2.5-pro)  │
+                               └───────────────────┘
+```
+
+---
+
+## 🛠️ Step 1 — Deploy PostgreSQL on Render
+
+1. Log into your [Render Dashboard](https://dashboard.render.com/).
+2. Click **New +** → **PostgreSQL**.
+3. Configure the database parameters:
+   - **Name:** `ai-copilot-db`
+   - **Database Name:** `ai_copilot`
+   - **User:** `ai_copilot_user`
+   - **Region:** Oregon (or your preferred region)
+   - **Plan:** Free (or Starter)
+4. Click **Create Database**.
+5. Once created, copy the **Internal Database URL** (e.g. `postgres://ai_copilot_user:PASSWORD@dpg-...-a/ai_copilot`).
+
+---
+
+## ⚙️ Step 2 — Deploy Backend Web Service on Render
+
+### Option A: Automated Infrastructure Blueprint (`render.yaml`)
+
+1. In Render Dashboard, click **New +** → **Blueprint**.
+2. Select your connected GitHub repository `ai-research-copilot`.
+3. Render automatically parses `render.yaml` and provisions:
+   - Web Service `ai-copilot-backend`
+   - Managed Database `ai-copilot-db`
+   - Persistent Storage Disk `ai-copilot-storage` (1 GB mounted at `/var/data`)
+4. Click **Apply**.
+
+---
+
+### Option B: Manual Web Service Creation
+
+1. In Render Dashboard, click **New +** → **Web Service**.
+2. Select your GitHub repository.
+3. Configure settings:
+   - **Name:** `ai-copilot-backend`
+   - **Runtime:** `Python`
+   - **Root Directory:** `backend`
+   - **Build Command:** `pip install --upgrade pip && pip install -r requirements.txt`
+   - **Start Command:** `python -m alembic upgrade head && uvicorn src.app:create_app --factory --host 0.0.0.0 --port $PORT`
+   - **Health Check Path:** `/health`
+4. Attach a **Persistent Disk**:
+   - **Name:** `ai-copilot-storage`
+   - **Mount Path:** `/var/data`
+   - **Size:** 1 GB
+
+---
+
+## 🔑 Step 3 — Configure Backend Environment Variables
+
+In Render Web Service → **Environment**, configure:
+
+| Environment Variable | Production Value | Description |
 |:---|:---|:---|
-| **CPU** | 2 Cores | 4+ Cores |
-| **RAM** | 4 GB | 8+ GB |
-| **Disk Space** | 20 GB SSD | 50+ GB NVMe |
-| **OS** | Ubuntu 22.04 LTS / Debian 12 | Ubuntu 22.04 LTS |
-| **Docker** | Docker Engine 24.0+ | Docker Engine 26.0+ |
+| `APP_ENV` | `production` | Enables production security mode & disables Swagger UI |
+| `DEBUG` | `false` | Disables debug mode |
+| `PORT` | `10000` | Server listening port |
+| `DATABASE_URL` | *Paste Render PostgreSQL Connection String* | Auto-sanitized to `postgresql+asyncpg://` |
+| `SECRET_KEY` | *Generated 64-char random hex key* | Generate: `python -c "import secrets; print(secrets.token_hex(32))"` |
+| `GOOGLE_API_KEY` | *Your Gemini API Key* | Obtained from [Google AI Studio](https://aistudio.google.com/app/apikey) |
+| `GEMINI_LLM_MODEL` | `gemini-2.5-pro` | LLM model for text synthesis & CrewAI agents |
+| `GEMINI_VISION_MODEL` | `gemini-2.5-pro` | Vision model for visual chart/diagram analysis |
+| `GEMINI_EMBEDDING_MODEL` | `models/text-embedding-004` | 3072-dimensional vector embedding model |
+| `CHROMA_USE_HTTP_CLIENT` | `false` | Enables embedded `PersistentClient` on disk |
+| `CHROMA_PERSIST_DIRECTORY` | `/var/data/chroma` | Persistent disk vector storage path |
+| `UPLOAD_BASE_DIR` | `/var/data/uploads` | Document upload storage directory |
+| `ALLOWED_ORIGINS` | `https://<your-vercel-domain>.vercel.app` | Allowed CORS origins |
+| `LOG_LEVEL` | `INFO` | Logging level |
 
 ---
 
-## 🐳 Production Deployment with Docker Compose
+## 🎨 Step 4 — Deploy Frontend on Vercel
 
-### 1. Environment Setup
-Create a production `.env` file on your server:
+1. Log into your [Vercel Dashboard](https://vercel.com/new).
+2. Click **Import Project** and select your GitHub repository.
+3. Configure Vercel deployment:
+   - **Framework Preset:** Vite
+   - **Root Directory:** `frontend`
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+4. Add Environment Variable:
 
-```bash
-cp .env.example .env.production
-```
+| Environment Variable | Value | Description |
+|:---|:---|:---|
+| `VITE_API_URL` | `https://ai-copilot-backend.onrender.com/api/v1` | Your live Render backend URL |
 
-Configure key production variables in `.env.production`:
-
-```env
-# Environment
-ENV=production
-DEBUG=false
-LOG_LEVEL=INFO
-
-# Security (Generate strong random secrets)
-SECRET_KEY=use-a-strong-64-character-random-hex-string-here
-JWT_ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=15
-REFRESH_TOKEN_EXPIRE_DAYS=7
-
-# Databases
-POSTGRES_USER=copilot_admin
-POSTGRES_PASSWORD=strong_postgres_password_here
-POSTGRES_DB=ai_copilot_prod
-POSTGRES_HOST=postgres
-POSTGRES_PORT=5432
-
-CHROMA_HOST=chromadb
-CHROMA_PORT=8000
-
-# Google Gemini API
-GOOGLE_API_KEY=your-actual-production-google-gemini-api-key
-```
-
-### 2. Launch Container Stack
-Run Docker Compose in detached mode:
-
-```bash
-docker compose --env-file .env.production up -d --build
-```
-
-### 3. Verify Health & Running Containers
-```bash
-docker compose ps
-docker logs -f ai_copilot_backend
-```
-
-Ensure all 4 containers report healthy:
-- `ai_copilot_postgres`: Healthy
-- `ai_copilot_chroma`: Healthy
-- `ai_copilot_backend`: Healthy
-- `ai_copilot_frontend`: Running
+5. Click **Deploy**. Vercel will compile the React 19 application and issue a production HTTPS URL.
 
 ---
 
-## 🔒 Reverse Proxy & SSL Configuration (Nginx)
+## 🔍 Step 5 — Verify Production Deployment
 
-For HTTPS deployment, set up an Nginx reverse proxy with Certbot SSL:
+1. **Verify Backend Health**:
+   - Access `https://ai-copilot-backend.onrender.com/health`
+   - Expected JSON response:
+     ```json
+     {
+       "status": "healthy",
+       "app": "AI Copilot",
+       "version": "1.0.0",
+       "environment": "production"
+     }
+     ```
 
-```nginx
-server {
-    listen 80;
-    server_name copilot.yourdomain.com;
-    return 301 https://$host$request_uri;
-}
-
-server {
-    listen 443 ssl http2;
-    server_name copilot.yourdomain.com;
-
-    ssl_certificate /etc/letsencrypt/live/copilot.yourdomain.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/copilot.yourdomain.com/privkey.pem;
-
-    # Frontend SPA
-    location / {
-        proxy_pass http://localhost:3000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-
-    # Backend REST API
-    location /api/ {
-        proxy_pass http://localhost:8000/api/;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-
-        # SSE Streaming Headers
-        proxy_buffering off;
-        proxy_cache off;
-        proxy_read_timeout 86400s;
-    }
-}
-```
-
----
-
-## 💾 Database Backups & Persistence
-
-### PostgreSQL Backup
-```bash
-docker exec -t ai_copilot_postgres pg_dump -U copilot_admin ai_copilot_prod > backup_$(date +%F).sql
-```
-
-### ChromaDB Vector Backup
-Volume `chroma_data` stores vector collections at `/chroma/chroma` inside the container. Backup the persistent Docker volume using:
-```bash
-docker run --rm -v ai-research-copilot_chroma_data:/volume -v $(pwd):/backup ubuntu tar cvf /backup/chroma_backup_$(date +%F).tar /volume
-```
+2. **Verify End-to-End Workflow**:
+   - Navigate to your Vercel URL (`https://<your-vercel-domain>.vercel.app`).
+   - **Register & Login:** Create a new account, obtain JWT tokens.
+   - **Document Upload:** Upload a PDF document in Document Vault. Verify progress transitions `Pending` → `Processing` → `Completed`.
+   - **ChromaDB Persistence:** Verify vectors are stored under `/var/data/chroma`.
+   - **RAG Chat:** Ask a question in Copilot Chat. Verify grounded Gemini answers with interactive `↗ 1` citation badges.
+   - **Report Generation:** Open Report Studio, generate a research summary report, export to PDF.

@@ -10,10 +10,10 @@ FastAPI APIRouter for Authentication & User Registration:
 Strictly delegates business logic to Application Use-Cases.
 No business logic inside routes.
 """
-from __future__ import annotations
-
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.app import limiter
 
 from src.application.dtos.auth_dtos import (
     LoginRequestDTO,
@@ -87,7 +87,9 @@ async def register(
     response_model=TokenResponse,
     summary="Authenticate and receive JWT access & refresh tokens",
 )
+@limiter.limit("10/minute")
 async def login(
+    request: Request,
     req: LoginRequest,
     db: AsyncSession = Depends(get_db),
 ) -> TokenResponse:

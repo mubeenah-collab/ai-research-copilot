@@ -41,6 +41,25 @@ class DocumentLoader:
     """Unified document file text loader."""
 
     @staticmethod
+    def _sanitize_text(text: str) -> str:
+        """Remove null bytes and other characters illegal in PostgreSQL UTF-8.
+
+        pypdf can embed NUL (0x00) bytes from raw PDF streams; PostgreSQL's
+        VARCHAR / TEXT columns reject any 0x00 byte with
+        CharacterNotInRepertoireError.  We also strip other C0/C1 control
+        characters that are legal in Python strings but problematic in the DB,
+        while preserving normal whitespace (\t, \n, \r).
+        """
+        # Strip NUL bytes (most common culprit from pypdf)
+        text = text.replace("\x00", "")
+        # Strip remaining non-printable control characters except tab/newline/CR
+        text = "".join(
+            ch for ch in text
+            if ch in ("\t", "\n", "\r") or (ord(ch) >= 32 and ord(ch) != 127)
+        )
+        return text
+
+    @staticmethod
     def load(file_path: str, doc_type: DocumentType | None = None) -> list[LoadedPage]:
         """Load text pages from a file.
 
@@ -83,7 +102,7 @@ class DocumentLoader:
             import pypdf
             reader = pypdf.PdfReader(file_path)
             for i, page in enumerate(reader.pages, 1):
-                text = page.extract_text() or ""
+                text = DocumentLoader._sanitize_text(page.extract_text() or "")
                 if text.strip():
                     pages.append(LoadedPage(content=text.strip(), page_number=i))
         except Exception as exc:
@@ -98,7 +117,11 @@ class DocumentLoader:
         try:
             import docx
             doc = docx.Document(file_path)
-            paragraphs = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
+            paragraphs = [
+                DocumentLoader._sanitize_text(p.text).strip()
+                for p in doc.paragraphs
+                if p.text.strip()
+            ]
             full_text = "\n\n".join(paragraphs)
             return [LoadedPage(content=full_text or "[Empty DOCX document]")]
         except Exception as exc:
@@ -116,7 +139,9 @@ class DocumentLoader:
                 text_runs = []
                 for shape in slide.shapes:
                     if hasattr(shape, "text") and shape.text.strip():
-                        text_runs.append(shape.text.strip())
+                        text_runs.append(
+                            DocumentLoader._sanitize_text(shape.text).strip()
+                        )
                 slide_text = "\n".join(text_runs)
                 if slide_text.strip():
                     pages.append(LoadedPage(content=slide_text, page_number=i))

@@ -8,7 +8,7 @@ proper async test clients via httpx.AsyncClient.
 Responsibilities:
   - Create the FastAPI instance
   - Register CORS middleware
-  - Register all API routers (lazily — missing modules are skipped with a warning)
+  - Register all API routers
   - Register global exception handlers (domain errors → HTTP responses)
   - Register infrastructure routes (/health, /metrics)
   - Manage application lifespan (startup + shutdown hooks)
@@ -19,7 +19,7 @@ import os
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, Header, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -33,16 +33,7 @@ logger = get_logger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    """Application startup and shutdown lifecycle.
-
-    STARTUP (before first request):
-      1. Configure logging
-      2. Ensure upload directories exist
-      3. Initialise database engine (lazy singleton)
-
-    SHUTDOWN (after last request):
-      1. Dispose database engine and close all pool connections
-    """
+    """Application startup and shutdown lifecycle."""
     settings = get_settings()
 
     # ── Startup ───────────────────────────────────────────────────────────────
@@ -71,11 +62,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     logger.info("Upload directories ready: %s", settings.UPLOAD_BASE_DIR)
 
-    # Warm up the database engine (if driver is available)
+    # Warm up database engine & verify tables
     try:
         from src.config.database_config import get_engine
-        _ = get_engine()
-        logger.info("Database engine initialised")
+        engine = get_engine()
+        from src.infrastructure.database.base import Base
+        import src.infrastructure.database.models  # ensure ORM models registered
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        logger.info("Database initialized and tables verified")
     except Exception as exc:
         logger.warning("Database engine initialization skipped during startup: %s", str(exc))
 
@@ -93,29 +88,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 # ── Application Factory ───────────────────────────────────────────────────────
 
 def create_app() -> FastAPI:
-    """Create and fully configure the FastAPI application.
-
-    Called by uvicorn (via --factory flag) and by tests.
-
-    Returns:
-        Configured FastAPI application instance.
-    """
+    """Create and fully configure the FastAPI application."""
     settings = get_settings()
 
     app = FastAPI(
         title=settings.APP_NAME,
         version=settings.APP_VERSION,
-        description=(
-            "AI Copilot — A multimodal RAG-powered assistant.\n\n"
-            "Supports textual documents (PDF, DOCX, PPTX, CSV, XLSX) via the RAG pipeline "
-            "and visual content (images, charts, diagrams) via Gemini Vision. "
-            "CrewAI agents orchestrate complex multi-step reasoning tasks."
-        ),
+        description="AI Copilot — Multimodal Autonomous RAG & Synthesis Platform",
         contact={"name": "AI Copilot Team"},
         license_info={"name": "MIT"},
         debug=settings.DEBUG,
         lifespan=lifespan,
-        # Disable docs in production for security
         docs_url="/api/docs" if not settings.is_production else None,
         redoc_url="/api/redoc" if not settings.is_production else None,
         openapi_url="/api/openapi.json" if not settings.is_production else None,
@@ -145,16 +128,17 @@ def _add_cors(app: FastAPI, settings) -> None:  # type: ignore[no-untyped-def]
     )
 
 
-def _add_middleware(app: FastAPI) -> None:
-    """Register custom Starlette middleware.
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
-    Middleware is added in reverse order of execution:
-    the last added is the outermost (first to run on request).
-    Full middleware will be implemented in Module 15 (Monitoring).
-    """
-    # Middleware stubs — will be registered in Module 15
-    # app.add_middleware(RequestLoggerMiddleware)
-    pass
+limiter = Limiter(key_func=get_remote_address, default_limits=["120/minute"])
+
+
+def _add_middleware(app: FastAPI) -> None:
+    """Register custom Starlette middleware and rate limiter."""
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 
 def _add_routers(app: FastAPI) -> None:
@@ -180,16 +164,12 @@ def _try_include(
         router = getattr(module, attr)
         app.include_router(router, **kwargs)
         logger.debug("Router registered: %s", module_path)
-    except (ImportError, AttributeError):
-        logger.warning("Router not yet implemented — skipping: %s", module_path)
+    except (ImportError, AttributeError) as exc:
+        logger.warning("Router skipped: %s (%s)", module_path, str(exc))
 
 
 def _add_exception_handlers(app: FastAPI) -> None:
-    """Map domain errors to appropriate HTTP responses.
-
-    Handler order matters: more specific exceptions must be registered BEFORE
-    their parent classes, otherwise the parent handler catches everything.
-    """
+    """Map domain errors to appropriate HTTP responses."""
     from src.domain.errors.not_found_error import NotFoundError
     from src.domain.errors.unauthorized_error import UnauthorizedError
     from src.domain.errors.validation_error import DomainValidationError
@@ -239,7 +219,7 @@ def _add_exception_handlers(app: FastAPI) -> None:
         )
 
 
-def _add_internal_routes(app: FastAPI, settings) -> None:  # type: ignore[no-untyped-def]
+def _add_internal_routes(app: FastAPI, settings) -> None:
     """Register infrastructure / operational routes."""
 
     @app.get(
@@ -249,10 +229,6 @@ def _add_internal_routes(app: FastAPI, settings) -> None:  # type: ignore[no-unt
         response_model=dict,
     )
     async def health_check() -> dict:
-        """Returns application health status.
-
-        Used by Docker HEALTHCHECK and load balancers.
-        """
         return {
             "status": "healthy",
             "app": settings.APP_NAME,
@@ -267,11 +243,15 @@ def _add_internal_routes(app: FastAPI, settings) -> None:  # type: ignore[no-unt
             summary="Application Metrics",
             response_model=dict,
         )
-        async def get_metrics() -> dict:
-            """Returns collected application performance metrics.
-
-            Includes timing summaries (p50/p95/p99) and counters.
-            Disable in production if metrics are exposed to untrusted networks.
-            """
+        async def get_metrics(
+            request: Request,
+            api_key: str | None = Header(default=None, alias="X-Metrics-Key"),
+        ) -> dict:
+            expected = settings.SECRET_KEY[:32]
+            if not api_key or api_key != expected:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Metrics access unauthorized. Invalid X-Metrics-Key header.",
+                )
             from src.monitoring.metrics import metrics
             return metrics.get_snapshot()

@@ -48,7 +48,10 @@ class TestMultimodalOrchestrator:
         mock_vision.analyze_image.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_pure_image_query_mode(self) -> None:
+    async def test_pure_image_query_mode(self, tmp_path) -> None:
+        test_img = tmp_path / "diagram.png"
+        test_img.write_bytes(b"fake image data")
+
         mock_rag = AsyncMock()
         mock_vision = AsyncMock()
         mock_vision.analyze_image.return_value = "Image shows a architecture flowchart."
@@ -62,17 +65,20 @@ class TestMultimodalOrchestrator:
 
         response = await orchestrator.execute_query(
             question="Describe this diagram",
-            image_path="/tmp/diagram.png",
+            image_path=str(test_img),
         )
 
         assert isinstance(response, MultimodalResponse)
         assert response.mode == "image"
         assert "architecture flowchart" in response.answer
-        mock_vision.analyze_image.assert_called_once_with("/tmp/diagram.png", "Describe this diagram")
+        mock_vision.analyze_image.assert_called_once_with(str(test_img), "Describe this diagram")
         mock_rag.query.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_hybrid_query_fusion_mode(self) -> None:
+    async def test_hybrid_query_fusion_mode(self, tmp_path) -> None:
+        test_img = tmp_path / "chart.png"
+        test_img.write_bytes(b"fake chart data")
+
         doc_id = uuid4()
         mock_rag = AsyncMock()
         mock_rag.query.return_value = RAGResponse(
@@ -95,7 +101,7 @@ class TestMultimodalOrchestrator:
 
         response = await orchestrator.execute_query(
             question="Validate the growth claims",
-            image_path="/tmp/chart.png",
+            image_path=str(test_img),
             document_id=doc_id,
         )
 
